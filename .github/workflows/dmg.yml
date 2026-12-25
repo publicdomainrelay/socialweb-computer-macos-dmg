@@ -1,0 +1,124 @@
+name: dmg
+run-name: dmg ${{ inputs.version }}
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The release channel stable points to, as v0.0.16"
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: dmg
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash
+env:
+  VERSION: ${{ inputs.version }}
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    outputs:
+      sha256: ${{ steps.build.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: app
+        run: |
+          git init -q app
+          git -C app fetch -q --depth 1 "$(jq -er .repository app.json)" "$(jq -er .commit app.json)"
+          git -C app checkout -q --detach FETCH_HEAD
+          [ "$(git -C app rev-parse HEAD)" = "$(jq -er .commit app.json)" ]
+      - name: go
+        run: |
+          file=go$(jq -er .go.version app.json).darwin-arm64.tar.gz
+          curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$RUNNER_TEMP/$file" "https://go.dev/dl/$file"
+          echo "$(jq -er .go.sha256 app.json)  $RUNNER_TEMP/$file" | shasum -a 256 -c -
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/$file"
+          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+      - name: build
+        id: build
+        run: |
+          [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a version: $VERSION" >&2; exit 2; }
+          app/scripts/release-mac.sh build "$VERSION" "$RUNNER_TEMP/dmg"
+          tar=$RUNNER_TEMP/unsigned-$VERSION.tar
+          COPYFILE_DISABLE=1 tar -C "$RUNNER_TEMP/dmg" -cf "$tar" stage version sources helpers/MANIFEST
+          shasum -a 256 "$tar"
+          echo "sha256=$(shasum -a 256 "$tar" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          path: ${{ runner.temp }}/unsigned-${{ inputs.version }}.tar
+          archive: false
+          if-no-files-found: error
+          retention-days: 3
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: build-logs
+          path: ${{ runner.temp }}/dmg/*.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  pack:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    environment: apple
+    runs-on: xcode-27
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: app
+        run: |
+          git init -q app
+          git -C app fetch -q --depth 1 "$(jq -er .repository app.json)" "$(jq -er .commit app.json)"
+          git -C app checkout -q --detach FETCH_HEAD
+          [ "$(git -C app rev-parse HEAD)" = "$(jq -er .commit app.json)" ]
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: unsigned-${{ inputs.version }}.tar
+          path: ${{ runner.temp }}
+      - name: unpack
+        env:
+          SHA256: ${{ needs.build.outputs.sha256 }}
+        run: |
+          tar=$RUNNER_TEMP/unsigned-$VERSION.tar
+          echo "$SHA256  $tar" | shasum -a 256 -c -
+          mkdir "$RUNNER_TEMP/dmg"
+          tar -C "$RUNNER_TEMP/dmg" -xf "$tar"
+          [ "$(cat "$RUNNER_TEMP/dmg/version")" = "$VERSION" ]
+      - name: pack
+        id: pack
+        env:
+          APPLE_CERT_P12_BASE64: ${{ secrets.APPLE_CERT_P12_BASE64 }}
+          APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: app/scripts/release-mac.sh pack "$RUNNER_TEMP/dmg"
+      - name: result
+        id: result
+        run: |
+          name=socialweb-computer-provider-${VERSION#v}
+          [ -f "$RUNNER_TEMP/dmg/out/notary.json" ] || name=$name-adhoc-test
+          COPYFILE_DISABLE=1 tar -C "$RUNNER_TEMP/dmg/out" -cf "$RUNNER_TEMP/$name.tar" .
+          shasum -a 256 "$RUNNER_TEMP/$name.tar"
+          echo "file=$RUNNER_TEMP/$name.tar" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          path: ${{ steps.result.outputs.file }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          path: ${{ runner.temp }}/dmg/out/notary.json
+          archive: false
+          if-no-files-found: ignore
+          retention-days: 90
