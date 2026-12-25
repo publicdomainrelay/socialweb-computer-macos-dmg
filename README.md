@@ -19,6 +19,15 @@ gh workflow run dmg.yml -R publicdomainrelay/socialweb-computer-macos-dmg -f ver
 | all five | `socialweb-computer-provider-<version>.tar`: signed, notarized, stapled |
 | one to four | `pack` stops |
 
+Make the environment `apple`, with `main` as its only branch, before the first run: GitHub makes a missing one with no rule.
+
+```sh
+R=publicdomainrelay/socialweb-computer-macos-dmg
+echo '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' |
+  gh api -X PUT repos/$R/environments/apple --input -
+gh api -X POST repos/$R/environments/apple/deployment-branch-policies -f name=main
+```
+
 The five: `APPLE_CERT_P12_BASE64`, `APPLE_CERT_PASSWORD`, `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER_ID`. The notary's log is
 the artifact `notary.json`, also when Apple refuses.
 
