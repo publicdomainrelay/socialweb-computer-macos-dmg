@@ -49,12 +49,12 @@ G2 Sub-CA > upload `dev-id.csr` > Download. Then:
   /usr/bin/openssl x509 -inform der -in ~/Downloads/developerID_application.cer -out dev-id.pem &&
   curl -fsS -o g2.cer https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer &&
   /usr/bin/openssl x509 -inform der -in g2.cer -out g2.pem &&
-  /usr/bin/openssl verify -ignore_critical -partial_chain -CAfile g2.pem dev-id.pem &&
+  [ "$(/usr/bin/openssl x509 -in dev-id.pem -noout -pubkey)" = "$(/usr/bin/openssl pkey -in dev-id.key -pubout)" ] &&
   /usr/bin/openssl pkcs12 -export -inkey dev-id.key -in dev-id.pem -certfile g2.pem -passout file:p12-password -out DeveloperID.p12 &&
   base64 -i DeveloperID.p12 -o p12-base64 && echo "certificate ok"
 ```
 
-Right: `dev-id.pem: OK` and `certificate ok`.
+Right: `certificate ok`. Without it the block stopped: most likely the certificate is not of this key.
 
 Apple limits how many a team can have. To use one that exists: on the Mac with its key, export it from Keychain Access as
 `DeveloperID.p12` into the folder, with the password in `p12-password`, then only:
