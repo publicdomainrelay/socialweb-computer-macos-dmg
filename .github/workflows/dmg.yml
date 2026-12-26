@@ -44,6 +44,8 @@ jobs:
         id: build
         run: |
           [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a version: $VERSION" >&2; exit 2; }
+          SU_FEED_URL=$(jq -r '.updates.feed // ""' app.json) SU_PUBLIC_ED_KEY=$(jq -r '.updates.publicKey // ""' app.json)
+          export SU_FEED_URL SU_PUBLIC_ED_KEY
           app/scripts/release-mac.sh build "$VERSION" "$RUNNER_TEMP/dmg"
           tar=$RUNNER_TEMP/unsigned-$VERSION.tar
           COPYFILE_DISABLE=1 tar -C "$RUNNER_TEMP/dmg" -cf "$tar" stage version sources helpers/MANIFEST
@@ -100,6 +102,7 @@ jobs:
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
         run: app/scripts/release-mac.sh pack "$RUNNER_TEMP/dmg"
       - name: result
         id: result

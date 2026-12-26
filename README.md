@@ -13,7 +13,7 @@ gh workflow run dmg.yml -R publicdomainrelay/socialweb-computer-macos-dmg -f ver
 | `build` | fetches the published binary, builds QEMU and the app, hands over one tar and its sha256 | none |
 | `pack` | on a fresh VM, `main` only: compares the sha256, signs, makes the `.dmg`, notarizes, staples | environment `apple` |
 
-| Apple values set in `apple` | Result |
+| Apple values in `apple` | Result |
 |---|---|
 | none | `socialweb-computer-provider-<version>-adhoc-test.tar`: a test file, not for users |
 | all five | `socialweb-computer-provider-<version>.tar`: signed, notarized, stapled |
@@ -31,7 +31,10 @@ gh api -X POST repos/$R/environments/apple/deployment-branch-policies -f name=ma
 The five: `APPLE_CERT_P12_BASE64`, `APPLE_CERT_PASSWORD`, `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER_ID`. The notary's log is
 the artifact `notary.json`, also when Apple refuses.
 
-`app.json` pins the app's commit, whose `scripts/release-mac.sh` does the work and pins all it fetches, and Go. The actions are
+The sixth, `SPARKLE_ED_PRIVATE_KEY`, signs the app's updates: with `updates.publicKey` in `app.json` the app has an updater and the
+tar holds `appcast.xml`; `pack` then stops if the five are there and the sixth is not. An empty `publicKey`: no updater, no feed.
+
+`app.json` names the update feed and pins the app's commit, whose `scripts/release-mac.sh` does the work and pins all it fetches, and Go. The actions are
 `checkout` v7.0.1, `upload-artifact` v7.0.2 and `download-artifact` v8.0.2, by commit.
 
 These files are copied from `deploy/macos-dmg/` of the socialweb-computer-kcp repository: do not edit them here.
