@@ -8,6 +8,12 @@ gh workflow run dmg.yml -R publicdomainrelay/socialweb-computer-macos-dmg -f ver
 
 `version` is the release that channel `stable` points to.
 
+Red after 15 min with "The job was not acquired by Runner": GitHub had no Mac free. Ask again:
+
+```sh
+gh run rerun <run id> -R publicdomainrelay/socialweb-computer-macos-dmg --failed
+```
+
 | Job | What | Secrets |
 |---|---|---|
 | `build` | fetches the published binary, builds QEMU and the app, hands over one tar and its sha256 | none |
@@ -28,7 +34,7 @@ echo '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_pol
 gh api -X POST repos/$R/environments/apple/deployment-branch-policies -f name=main
 ```
 
-The five: `APPLE_CERT_P12_BASE64`, `APPLE_CERT_PASSWORD`, `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER_ID`. The notary's log is
+The five: `APPLE_CERT_P12_BASE64`, `APPLE_CERT_PASSWORD`, `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER_ID`. How they are made: [SIGNING.md](SIGNING.md). The notary's log is
 the artifact `notary.json`, also when Apple refuses.
 
 The sixth, `SPARKLE_ED_PRIVATE_KEY`, signs the app's updates: with `updates.publicKey` in `app.json` the app has an updater and the
