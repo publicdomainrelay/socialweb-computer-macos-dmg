@@ -1,6 +1,6 @@
 {
   "repository": "https://knotless.dev/johnandersen777.bsky.social/socialweb-computer-macos-compute-provider",
-  "commit": "1ae09526f43d40c9fe32befcb97e8061391cf90a",
+  "commit": "867a77342f782038d6387fb8471f08cead1baedb",
   "updates": {
     "feed": "https://socialweb-computer-kcp.sfo3.digitaloceanspaces.com/macos/appcast.xml",
     "publicKey": "2tegUx1rThMK6mRmGpcqhhyxDS3bkvVJoavGhNuB8gs="
