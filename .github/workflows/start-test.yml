@@ -51,7 +51,7 @@ jobs:
           cd "$RUNNER_TEMP"
           [[ $SHA =~ ^[0-9a-f]{40}$ && $SCRIPT =~ ^[0-9a-f]{40}$ && $SHA256 =~ ^[0-9a-f]{64}$ ]] || { echo "not a commit or not a sha256" >&2; exit 2; }
           curl -fsSL --proto '=https' --retry 3 -o "$FILE" "https://socialweb-computer-kcp.sfo3.digitaloceanspaces.com/main/$SHA/binaries/$FILE"
-          echo "$SHA256  $FILE" | shasum -a 256 -c -
+          echo "$SHA256  $FILE" | sha256sum -c -
           git init -q kcp
           git -C kcp fetch -q --depth 1 https://knotless.dev/socialweb.computer/socialweb-computer-kcp "$SCRIPT"
           git -C kcp show "$SCRIPT:scripts/start-test.py" >start-test.py
