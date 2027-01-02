@@ -19,6 +19,9 @@ gh run rerun <run id> -R publicdomainrelay/socialweb-computer-macos-dmg --failed
 | `build` | fetches the published binary, builds QEMU and the app, hands over one tar and its sha256 | none |
 | `pack` | on a fresh VM, `main` only: compares the sha256, signs, makes the `.dmg`, notarizes, staples | environment `apple` |
 
+`start-test.yml`, started by our CI for every release: the published Mac and Windows binaries start, twice, and stop. No secret. The script is `scripts/start-test.py`
+of the commit it tries.
+
 | Apple values in `apple` | Result |
 |---|---|
 | none | `socialweb-computer-provider-<version>-adhoc-test.tar`: a test file, not for users |

@@ -1,0 +1,60 @@
+name: start-test
+run-name: start-test ${{ inputs.sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "The commit whose release binaries to start (main/<sha>/ of the bucket)"
+        required: true
+        type: string
+      darwin:
+        description: "sha256 of socialweb-computer-darwin-arm64"
+        required: true
+        type: string
+      windows:
+        description: "sha256 of socialweb-computer-provider-windows-amd64.zip; empty for a release without it"
+        default: ""
+        type: string
+      script:
+        description: "The commit of scripts/start-test.py, when not sha: to start an older release"
+        default: ""
+        type: string
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  start:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+            file: socialweb-computer-darwin-arm64
+            input: darwin
+          - os: windows-2025
+            file: socialweb-computer-provider-windows-amd64.zip
+            input: windows
+    name: ${{ matrix.input }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      SHA: ${{ inputs.sha }}
+      SCRIPT: ${{ inputs.script || inputs.sha }}
+      SHA256: ${{ inputs[matrix.input] }}
+      FILE: ${{ matrix.file }}
+    steps:
+      - name: fetch
+        if: env.SHA256 != ''
+        run: |
+          cd "$RUNNER_TEMP"
+          [[ $SHA =~ ^[0-9a-f]{40}$ && $SCRIPT =~ ^[0-9a-f]{40}$ && $SHA256 =~ ^[0-9a-f]{64}$ ]] || { echo "not a commit or not a sha256" >&2; exit 2; }
+          curl -fsSL --proto '=https' --retry 3 -o "$FILE" "https://socialweb-computer-kcp.sfo3.digitaloceanspaces.com/main/$SHA/binaries/$FILE"
+          echo "$SHA256  $FILE" | shasum -a 256 -c -
+          git init -q kcp
+          git -C kcp fetch -q --depth 1 https://knotless.dev/socialweb.computer/socialweb-computer-kcp "$SCRIPT"
+          git -C kcp show "$SCRIPT:scripts/start-test.py" >start-test.py
+      - name: start
+        if: env.SHA256 != ''
+        run: cd "$RUNNER_TEMP" && python3 -I start-test.py "$FILE" "$SHA"
